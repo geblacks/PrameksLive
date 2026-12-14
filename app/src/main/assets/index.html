@@ -18,7 +18,13 @@
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
 svg{display:block}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;padding:0 0 28px}
-header{padding:22px 16px 12px}header h1{margin:0;font-size:26px;font-weight:800}header p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.sampul{position:relative;margin-bottom:12px}
+.sampul img{width:100%;height:220px;object-fit:cover;display:block;filter:saturate(.92) brightness(.95);
+  -webkit-mask-image:linear-gradient(180deg,#000 80%,transparent);mask-image:linear-gradient(180deg,#000 80%,transparent)}
+.sampul-teks{padding:2px 16px 0}
+.sampul h1{margin:0;font-size:26px;font-weight:800}.sampul p{margin:2px 0 8px;color:var(--muted);font-size:12.5px}
+#sampul-lokasi{display:inline-flex;align-items:center;gap:8px;padding:8px 13px;border-radius:14px;background:rgba(15,28,51,.85);border:1px solid var(--line);font-size:12.5px;font-weight:700}
+#sampul-lokasi::before{content:"";width:9px;height:9px;border-radius:50%;background:#ff8c2e}
 .isi{padding:0 16px;display:flex;flex-direction:column;gap:14px}
 .catatan{font-size:12px;color:var(--muted);margin:0}
 .leaflet-container{font-family:var(--font);background:#e6e2d9}
@@ -48,7 +54,13 @@ header{padding:22px 16px 12px}header h1{margin:0;font-size:26px;font-weight:800}
 </style>
 </head>
 <body>
-<header><h1>Prameks Live</h1><p>Perkiraan posisi berdasarkan jadwal, bukan GPS</p></header>
+<header class="sampul">
+  <img id="sampul-foto" src="sampul/KTA.jpg" alt="">
+  <div class="sampul-teks">
+    <h1>Prameks Live</h1><p>Perkiraan posisi berdasarkan jadwal, bukan GPS</p>
+    <button type="button" id="sampul-lokasi">Mencari lokasi…</button>
+  </div>
+</header>
 <div class="isi">
   <div class="ka-chip-baris" id="ka-chip"></div>
   <div id="peta-ka" class="peta-kotak"></div>
@@ -284,6 +296,32 @@ function muatLeaflet() {
   j.onerror = () => { document.getElementById("peta-ka").innerHTML = '<p style="color:#44546b;padding:16px">Peta belum bisa dimuat. Periksa internet, lalu buka ulang aplikasi.</p>'; };
   document.head.appendChild(j);
 }
+/* ===== Sampul sesuai stasiun terdekat ===== */
+const FOTO = ["YK", "WT", "WJ", "JN", "KTA", "KWN", "KM"];
+const BATAS_KM = 15; // lebih jauh dari ini dianggap tidak di dekat stasiun
+function sampulPasang(lat, lon) {
+  let dekat = null;
+  FOTO.forEach(k => {
+    const s = KA.data.stasiun[k]; if (!s) return;
+    const km = jarakKm(lat, lon, s.lat, s.lon);
+    if (!dekat || km < dekat.km) dekat = { k, km, s };
+  });
+  if (!dekat) return;
+  const jauh = dekat.km > BATAS_KM;
+  const jarak = dekat.km < 1 ? Math.round(dekat.km * 1000) + " m" : dekat.km.toFixed(1).replace(".", ",") + " km";
+  document.getElementById("sampul-foto").src = "sampul/" + (jauh ? "KTA" : dekat.k) + ".jpg";
+  document.getElementById("sampul-lokasi").textContent = (jauh ? "Jauh dari jalur · terdekat " : "Stasiun terdekat: ") + dekat.s.pendek + " · " + jarak;
+}
+function sampulCari() {
+  const t = document.getElementById("sampul-lokasi");
+  const gagal = () => { t.textContent = "Lokasi belum terbaca · ketuk untuk coba lagi"; };
+  if (!navigator.geolocation) return gagal();
+  navigator.geolocation.getCurrentPosition(p => sampulPasang(p.coords.latitude, p.coords.longitude), gagal,
+    { enableHighAccuracy: false, timeout: 20000, maximumAge: 120000 });
+}
+document.getElementById("sampul-lokasi").addEventListener("click", sampulCari);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) sampulCari(); });
+sampulCari();
 kaRender(); muatLeaflet(); kaMuatJson();
 setInterval(() => { if (!document.hidden) kaRender(); }, 4000);
 </script>
